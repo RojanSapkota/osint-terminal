@@ -102,11 +102,14 @@ Logo and banner artwork lives in `docs/`:
 | File             | Size      | Use                                           |
 |------------------|-----------|-----------------------------------------------|
 | `banner.svg`     | 1280×320  | README hero (vector, scales crisply).         |
-| `banner.png`     | 1280×320  | GitHub social preview (Settings → Social preview). |
+| `banner.png`     | 1280×320  | Raster banner (wide 4:1).                      |
+| `social.svg`     | 1280×640  | Social-preview source (vector).               |
+| `social.png`     | 1280×640  | GitHub social preview (Settings → Social preview). |
 | `logo.svg`       | 512×512   | Vector logo / favicon source.                 |
 | `logo.png`       | 512×512   | Raster logo.                                  |
 | `logo-256.png`   | 256×256   | Avatar / profile image.                       |
 
 The palette matches the dashboard theme: matrix green `#00ff41`, cyan `#00f0ff`,
-mint `#b8ffd0`, on near-black panels. The `.png` files are regenerated from the same
-design; the `.svg` files are the source of truth.
+mint `#b8ffd0`, on near-black panels. The `.svg` files are the source of truth; the
+`.png` files are rasterized from them (rendered at 3× through a headless browser and
+downsampled) so they stay as crisp as the vectors.

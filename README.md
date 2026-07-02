@@ -201,10 +201,9 @@ use and rate limits.
 
 **Made with ❤️ for the OpenSource community**
 
-[⬆ back to top](#-BrowserMind)
+[⬆ back to top](#-osint-terminal)
 
 </div>
-
 
 ### Support Me
 
@@ -212,4 +211,4 @@ use and rate limits.
 [![PayPal](https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/payrojan) 
 [![Ko-Fi](https://img.shields.io/badge/Ko--fi-F16061?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/rojansapkota) 
 [![Website](https://img.shields.io/badge/Website-000000?style=for-the-badge&logo=google-chrome&logoColor=white)](https://rojansapkota.com.np/pay) 
-![Views Counter](https://views-counter.vercel.app/badge?pageId=rojansapkota-BrowserMind&leftColor=000000&rightColor=0adb3f&type=total&label=Viewers&style=none)
+![Views Counter](https://views-counter.vercel.app/badge?pageId=rojansapkota-osint-terminal&leftColor=000000&rightColor=0adb3f&type=total&label=Viewers&style=none)
