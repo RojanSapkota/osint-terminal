@@ -53,8 +53,28 @@ def _tools_payload():
 
 # Indicator (IOC) blocklists — used by /api/threat to check a single IP/URL/hash.
 _ioc_lock = threading.Lock()
-_ioc_cache = {"ts": 0, "ipbl": set(), "urlbl": set(), "hashbl": set()}
+_ioc_cache = {"ts": 0, "ipbl": set(), "domainbl": set(), "hashbl": set()}
 _IOC_TTL = 600  # 10 minutes
+
+
+# NetAPI threat lists (keyless, CC BY 4.0, https://netapi.com/compromised-ips/ and
+# https://netapi.com/compromised-urls/). They replace the abuse.ch Feodo IP list (empty since
+# 2026-03) and the URLhaus text export (410 Gone since 2026-10-21).
+_NETAPI_IPS = "https://netapi.com/api2/netapi-compromised-ips.txt"
+_NETAPI_IPS_CSV = "https://netapi.com/api2/?method=compromised&dataset_type=ip&format=csv"
+_NETAPI_DOMAINS = "https://netapi.com/api2/netapi-compromised-domains.txt"
+_FEED_UA = {"User-Agent": "OSINT-Terminal/1.0"}
+
+
+def _fetch_lines(req, url, timeout=20):
+    """Non-comment lines of a list, or None when the download failed (the caller keeps its last copy)."""
+    try:
+        r = req.get(url, timeout=timeout, headers=_FEED_UA)
+        if r.status_code != 200:
+            return None
+        return [l.strip() for l in r.text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+    except Exception:
+        return None
 
 
 def _load_ioc_feeds():
@@ -62,25 +82,11 @@ def _load_ioc_feeds():
         if time.time() - _ioc_cache["ts"] < _IOC_TTL:
             return
         import requests as _req
-        ipbl, urlbl, hashbl = set(), set(), set()
-        try:
-            r = _req.get("https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.txt",
-                         timeout=10, headers={"User-Agent": "OSINT-Terminal/1.0"})
-            for line in r.text.splitlines():
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    ipbl.add(line.split()[0])
-        except Exception:
-            pass
-        try:
-            r = _req.get("https://urlhaus.abuse.ch/downloads/text_recent/",
-                         timeout=10, headers={"User-Agent": "OSINT-Terminal/1.0"})
-            for line in r.text.splitlines():
-                line = line.strip()
-                if line and not line.startswith("#"):
-                    urlbl.add(line)
-        except Exception:
-            pass
+        lines = _fetch_lines(_req, _NETAPI_IPS)
+        ipbl = {l.split()[0] for l in lines} if lines else _ioc_cache["ipbl"]
+        lines = _fetch_lines(_req, _NETAPI_DOMAINS)
+        domainbl = {l.lower().rstrip(".") for l in lines} if lines else _ioc_cache["domainbl"]
+        hashbl = set()
         try:
             r = _req.get("https://bazaar.abuse.ch/export/txt/sha256/recent/",
                          timeout=10, headers={"User-Agent": "OSINT-Terminal/1.0"})
@@ -90,7 +96,25 @@ def _load_ioc_feeds():
                     hashbl.add(line.lower())
         except Exception:
             pass
-        _ioc_cache.update({"ts": time.time(), "ipbl": ipbl, "urlbl": urlbl, "hashbl": hashbl})
+        _ioc_cache.update({"ts": time.time(), "ipbl": ipbl, "domainbl": domainbl, "hashbl": hashbl})
+
+
+def _query_host(q):
+    """Host name of a query that is a URL or a bare host name, else ''."""
+    q = q.strip()
+    host = urlparse(q if "://" in q else "http://" + q).hostname or ""
+    host = host.lower().rstrip(".")
+    return host if "." in host and not re.fullmatch(r"[0-9.]+|[0-9a-f:]+", host) else ""
+
+
+def _listed_domain(host, domains):
+    """The listed domain that matches host itself or one of its parent domains, else None."""
+    labels = host.split(".")
+    for i in range(len(labels) - 1):
+        cand = ".".join(labels[i:])
+        if cand in domains:
+            return cand
+    return None
 
 
 # Result cache helpers
@@ -201,20 +225,18 @@ _c2_cache = {"ts": 0, "data": []}
 _C2_TTL = 1800
 
 def _load_c2_feed():
+    """Globe points: the most recent of the IPs that attacked NetAPI's honeypot sensors in the last 48 hours."""
     global _c2_cache
     if time.time() - _c2_cache["ts"] < _C2_TTL:
         return _c2_cache["data"]
     try:
-        req = urllib.request.Request(
-            "https://feodotracker.abuse.ch/downloads/ipblocklist.json",
-            headers={"User-Agent": "osint-terminal/1.0"})
-        with urllib.request.urlopen(req, timeout=8) as r:
-            raw = json.loads(r.read())
-        # geo-resolve each IP via ip-api batch (max 100 per call, free)
-        online = [e for e in raw if e.get("status") == "online"][:100]
-        if not online:
-            online = raw[:100]
-        ips = [e["ip_address"] for e in online]
+        req = urllib.request.Request(_NETAPI_IPS_CSV, headers={"User-Agent": "osint-terminal/1.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            rows = list(csv.DictReader(StringIO(r.read().decode("utf-8", "replace"))))
+        rows = [e for e in rows if e.get("ip") and ":" not in e["ip"]]
+        # ISO 8601 UTC strings sort by time; ip-api batch takes at most 100 addresses per call
+        online = sorted(rows, key=lambda e: e.get("last_seen", ""), reverse=True)[:100]
+        ips = [e["ip"] for e in online]
         geo_map = {}
         try:
             gdata = json.loads(urllib.request.urlopen(
@@ -227,14 +249,16 @@ def _load_c2_feed():
             pass
         points = []
         for e in online:
-            ip = e["ip_address"]
+            ip = e["ip"]
             g = geo_map.get(ip, {})
             if not g.get("lat"):
                 continue
             points.append({"ip": ip, "lat": g["lat"], "lng": g["lon"],
-                           "country": g.get("country", e.get("country", "?")),
-                           "malware": e.get("malware", "C2"),
-                           "port": e.get("port")})
+                           "country": g.get("country", e.get("country") or "?"),
+                           "malware": e.get("top_threat") or "attack",
+                           "port": None, "last_seen": e.get("last_seen")})
+        if not points:
+            return _c2_cache["data"]
         _c2_cache = {"ts": time.time(), "data": points}
         return points
     except Exception:
@@ -489,11 +513,12 @@ class Handler(BaseHTTPRequestHandler):
             _load_ioc_feeds()
             hits = []
             if q in _ioc_cache["ipbl"]:
-                hits.append({"feed": "Feodo C2 blocklist", "type": "ip", "severity": "high"})
-            for url in _ioc_cache["urlbl"]:
-                if q in url:
-                    hits.append({"feed": "URLhaus malware URLs", "type": "url", "severity": "high"})
-                    break
+                hits.append({"feed": "NetAPI honeypot attackers (last 48 h)", "type": "ip", "severity": "high"})
+            host = _query_host(q)
+            listed = _listed_domain(host, _ioc_cache["domainbl"]) if host else None
+            if listed:
+                hits.append({"feed": "NetAPI malware and phishing domains", "type": "domain",
+                             "severity": "high", "matched": listed})
             if q.lower() in _ioc_cache["hashbl"]:
                 hits.append({"feed": "MalwareBazaar SHA256", "type": "hash", "severity": "high"})
             self._json({"query": q, "hits": hits,

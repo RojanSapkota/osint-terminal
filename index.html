@@ -978,7 +978,7 @@ function toggleAttackArcs(){
   if(!attackArcsOn){ attackArcs=[]; flushArcs(); }
 }
 
-// ---- FEATURE 6: live C2/malware threat IPs (Feodo Tracker, keyless JSON) ----
+// ---- FEATURE 6: live threat IPs (NetAPI honeypot attackers, keyless CSV, CC BY 4.0) ----
 let threatPoints=[], threatOn=false;
 function loadThreatFeed(){
   // proxied through /api/threat-feed to avoid CORS; the server geo-resolves the IPs
@@ -987,12 +987,12 @@ function loadThreatFeed(){
     .then(r=>r.json()).then(data=>{
       threatPoints=(data.points||[]).map(d=>({
         lat:d.lat, lng:d.lng,
-        label:`☠ ${d.ip}:${d.port||'?'} · ${d.country||'?'} · ${d.malware||'C2'}`,
+        label:`☠ ${d.ip}${d.port?':'+d.port:''} · ${d.country||'?'} · ${d.malware||'C2'}`,
         threat:true
       }));
       flushPoints();
       updateTicker();
-      if(h) h.textContent=`☠ ${threatPoints.length} C2 nodes`;
+      if(h) h.textContent=`☠ ${threatPoints.length} threat IPs`;
     }).catch(()=>{
       if(h) h.textContent='threat feed: unavailable';
     });

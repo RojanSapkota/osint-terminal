@@ -34,7 +34,7 @@
 - **438 keyless tools** spanning network, domain, email, identity, phone, image,
   crypto, threat-intel, academic, geo, and encoding categories.
 - **Interactive 3D globe** (via [globe.gl](https://globe.gl)) with live overlays:
-  earthquakes (USGS), aircraft (OpenSky), C2 infrastructure (Feodo Tracker),
+  earthquakes (USGS), aircraft (OpenSky), attacker IPs (NetAPI honeypot sensors),
   ISS position, and animated attack arcs.
 - **Investigation workflow** — group results into named cases, pivot across related
   indicators, and run batch queries across many tools and targets at once.
@@ -193,7 +193,8 @@ Released under the [MIT License](LICENSE).
 ## Acknowledgements
 
 Data is sourced from free, public providers including USGS, OpenSky Network,
-abuse.ch (Feodo Tracker, URLhaus, MalwareBazaar), crt.sh, RDAP registries,
+abuse.ch (MalwareBazaar), NetAPI ([attacker IPs](https://netapi.com/compromised-ips/) and
+[malware and phishing domains](https://netapi.com/compromised-urls/), CC BY 4.0), crt.sh, RDAP registries,
 OpenStreetMap Nominatim, and many others. Please respect each provider's terms of
 use and rate limits.
 
