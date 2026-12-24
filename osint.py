@@ -4820,6 +4820,14 @@ def _nano_valid(addr):
     return c.to_bytes(5, "big") == want
 
 
+def _raw_to_xno(raw):
+    """Exact XNO amount as a decimal string (1 XNO = 10^30 raw). A float
+    keeps only about 16 significant digits, while a raw amount has up to 39."""
+    whole, frac = divmod(int(raw), 10 ** 30)
+    frac = str(frac).rjust(30, "0").rstrip("0")
+    return f"{whole}.{frac}" if frac else str(whole)
+
+
 def tool_xnoaddr(q):
     """Nano (XNO) account balance, block count and representative (public node RPC, no key)."""
     q = q.strip().lower()
@@ -4838,13 +4846,12 @@ def tool_xnoaddr(q):
         if d["error"] == "Account not found":
             return {"address": q, "coin": "XNO", "found": False, "url": url}
         return {"address": q, "error": d["error"]}
-    raw = 10 ** 30  # 1 XNO = 10^30 raw
     return {
         "address": q,
         "coin": "XNO",
         "found": True,
-        "balance_xno": int(d.get("balance", 0)) / raw,
-        "receivable_xno": int(d.get("receivable", d.get("pending", 0)) or 0) / raw,
+        "balance_xno": _raw_to_xno(d.get("balance", 0)),
+        "receivable_xno": _raw_to_xno(d.get("receivable", d.get("pending", 0)) or 0),
         "block_count": int(d.get("block_count", 0)),
         "representative": d.get("representative"),
         "open_block": d.get("open_block"),
