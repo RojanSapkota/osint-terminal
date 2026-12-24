@@ -638,7 +638,7 @@ function catFor(name, meta){
   if(/^(ip_|ipinfo|ipgeo|ipapi|asn|bgp|ripe|rdap|cidr|arin|ptr|team|ipmath|ipint|ipv4|ipv6|portlook|smtpban|zonetrans|tls|ssl|ssh|nmap|nstrace|srvlook|ping|traceroute|portcheck|dnssrv|dnsptr|dnsrecon|whos|rdap|bgpview)/.test(n)) return 'ip';
   if(/^(dns|whois|subdomain|crt|doh|tlsa|mx|spf|dkim|dmarc|csp|sri|click|refer|perm|robot|sitemap|wayback|urlscan|webfinger|waf|http|web|nmap|dig|zone|regdom|tld|rdap_d|host_)/.test(n)) return 'domain';
   if(/^(twitter|github|reddit|insta|linked|mastodon|steam|codeforce|leetcode|hacker|npm_|emailrep|havei|breach|user|social|keybase|gravatar|tiktok|snap|tele)/.test(n)) return 'social';
-  if(/^(btc|eth|ltc|doge|xrp|sol|crypto|mempool|block|wallet|tx|coin)/.test(n)) return 'crypto';
+  if(/^(btc|eth|ltc|doge|xrp|sol|xno|crypto|mempool|block|wallet|tx|coin)/.test(n)) return 'crypto';
   if(/^(cve|nvd|otx|feodo|epss|cpe|malware|threat|vul|shodan|abuse|greynoise|ipqs|binary|leakix|vt|safe|phish|spam)/.test(n)) return 'threat';
   if(/^(phone|imei|barcode|ean|upc|vin|lei|iban|isbn|bin_|routing|luhn|postalcode|vatcheck|isin|fcc|base_|morse|nato|roman|caesar|snow|ulid|cron|hex|numword|passentropy|binarytext|rot|ascii85|emoji|slug|word|ipint|tempconv|agify|genderize|national|random|holiday|base64|qr|jwt|unicode|unixperm|mimetype|httpcode|port$|portl)/.test(n)) return 'numbers';
   if(/^(image|exif|gps|photo|pic|img|color|thumb|ocr|reverse)/.test(n)) return 'image';
@@ -685,7 +685,7 @@ function detect(s){
   if(/^(https?:\/\/orcid\.org\/)?\d{4}-\d{4}-\d{4}-\d{3}[\dxX]$/i.test(s)) return 'orcid';
   if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)) return 'email';
   if(/^\+\d{7,15}$/.test(s)) return 'phone';
-  if(/^0x[0-9a-f]{40}$/i.test(s) || /^(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$/.test(s)) return 'crypto';
+  if(/^0x[0-9a-f]{40}$/i.test(s) || /^(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$/.test(s) || /^(nano|xrb)_[13][13-9a-km-uw-z]{59}$/i.test(s)) return 'crypto';
   if(/^\$2[aby]\$/.test(s) || /^[0-9a-f]{32}$|^[0-9a-f]{40}$|^[0-9a-f]{56}$|^[0-9a-f]{64}$|^[0-9a-f]{96}$|^[0-9a-f]{128}$/i.test(s)) return 'hash';
   if(/^\d{10}$|^\d{13}$/.test(s)) return 'epoch';
   if(/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(s) && !s.includes(' ')) return 'domain';
