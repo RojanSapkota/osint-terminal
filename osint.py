@@ -4799,6 +4799,67 @@ def tool_dogeaddr(q):
     }
 
 
+_NANO_ALPHABET = "13456789abcdefghijkmnopqrstuwxyz"
+_NANO_RE = re.compile(r"^(nano|xrb)_[13][13456789abcdefghijkmnopqrstuwxyz]{59}$")
+
+
+def _nano_valid(addr):
+    """Checksum test for a Nano address: the last 8 characters are the
+    5-byte blake2b digest of the public key, byte-reversed."""
+    if not _NANO_RE.match(addr):
+        return False
+    body = addr.split("_", 1)[1]
+    n = 0
+    for c in body[:52]:
+        n = (n << 5) | _NANO_ALPHABET.index(c)
+    pub = (n & ((1 << 256) - 1)).to_bytes(32, "big")  # 52*5 = 260 bits, 4 padding
+    c = 0
+    for ch in body[52:]:
+        c = (c << 5) | _NANO_ALPHABET.index(ch)
+    want = hashlib.blake2b(pub, digest_size=5).digest()[::-1]
+    return c.to_bytes(5, "big") == want
+
+
+def _raw_to_xno(raw):
+    """Exact XNO amount as a decimal string (1 XNO = 10^30 raw). A float
+    keeps only about 16 significant digits, while a raw amount has up to 39."""
+    whole, frac = divmod(int(raw), 10 ** 30)
+    frac = str(frac).rjust(30, "0").rstrip("0")
+    return f"{whole}.{frac}" if frac else str(whole)
+
+
+def tool_xnoaddr(q):
+    """Nano (XNO) account balance, block count and representative (public node RPC, no key)."""
+    q = q.strip().lower()
+    if not _nano_valid(q):
+        return {"address": q, "error": "not a valid Nano address (bad format or checksum)"}
+    try:
+        r = _post("https://node.somenano.com/proxy",
+                  json={"action": "account_info", "account": q,
+                        "representative": "true", "receivable": "true"})
+        d = r.json()
+    except Exception as e:
+        return {"address": q, "error": str(e)}
+    url = f"https://nanexplorer.com/nano/accounts/{q}"
+    if "error" in d:
+        # an address nobody has sent to yet is valid but has no chain
+        if d["error"] == "Account not found":
+            return {"address": q, "coin": "XNO", "found": False, "url": url}
+        return {"address": q, "error": d["error"]}
+    return {
+        "address": q,
+        "coin": "XNO",
+        "found": True,
+        "balance_xno": _raw_to_xno(d.get("balance", 0)),
+        "receivable_xno": _raw_to_xno(d.get("receivable", d.get("pending", 0)) or 0),
+        "block_count": int(d.get("block_count", 0)),
+        "representative": d.get("representative"),
+        "open_block": d.get("open_block"),
+        "last_modified": d.get("modified_timestamp"),
+        "url": url,
+    }
+
+
 def tool_xrpaddr(q):
     """XRP Ledger account info (public xrplcluster.com RPC)."""
     q = q.strip()
@@ -9557,6 +9618,7 @@ TOOLS = {
     # --- crypto chains ---
     "ltcaddr":        {"fn": tool_ltcaddr,       "label": "LTC Address",       "accepts": ["crypto", "b64"],         "desc": "Litecoin address balance & tx count"},
     "dogeaddr":       {"fn": tool_dogeaddr,      "label": "DOGE Address",      "accepts": ["crypto", "b64"],         "desc": "Dogecoin address balance & tx count"},
+    "xnoaddr":        {"fn": tool_xnoaddr,       "label": "XNO Account",       "accepts": ["crypto"],                "desc": "Nano (XNO) account balance, blocks & representative"},
     "xrpaddr":        {"fn": tool_xrpaddr,       "label": "XRP Account",       "accepts": ["b64", "username"],       "desc": "XRP Ledger account balance & sequence"},
     "soladdr":        {"fn": tool_soladdr,       "label": "SOL Account",       "accepts": ["b64", "username"],       "desc": "Solana account balance & owner program"},
     # --- business/regulatory ---
